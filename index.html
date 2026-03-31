@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>吐槽记录器</title>
+
+<!-- PWA 基础 -->
+<meta name="theme-color" content="#3b82f6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="吐槽">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6f8fb;
+    --card: #ffffff;
+    --text: #1a1d23;
+    --text-secondary: #6b7280;
+    --accent: #3b82f6;
+    --accent-light: #dbeafe;
+    --accent-hover: #2563eb;
+    --danger: #ef4444;
+    --danger-light: #fee2e2;
+    --border: #e5e7eb;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-lg: 0 4px 16px rgba(0,0,0,0.08);
+    --radius: 14px;
+    --radius-sm: 10px;
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html { height: 100%; }
+
+  body {
+    font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-bottom: env(safe-area-inset-bottom, 20px);
+    overscroll-behavior: none;
+  }
+
+  /* ── 顶部标题 ── */
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(246, 248, 251, 0.88);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    padding: 14px 20px 10px;
+    padding-top: calc(14px + env(safe-area-inset-top, 0px));
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header h1 {
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .header h1 span.emoji { font-size: 24px; }
+
+  .header .subtitle {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    font-weight: 300;
+  }
+
+  .sync-status {
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    padding: 6px;
+  }
+
+  .sync-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  .sync-dot.offline { background: #f59e0b; }
+  .sync-dot.error { background: #ef4444; }
+  .sync-dot.syncing { background: var(--accent); animation: pulse 1s infinite; }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  /* ── 输入区 ── */
+  .input-area {
+    padding: 14px 16px;
+    position: sticky;
+    top: 62px;
+    z-index: 90;
+    background: rgba(246, 248, 251, 0.88);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  .input-wrapper {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: flex-end;
+    padding: 5px;
+    gap: 5px;
+    border: 2px solid transparent;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .input-wrapper:focus-within {
+    border-color: var(--accent);
+    box-shadow: var(--shadow-lg), 0 0 0 3px var(--accent-light);
+  }
+
+  .input-wrapper textarea {
+    flex: 1;
+    border: none;
+    outline: none;
+    resize: none;
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.5;
+    padding: 9px 11px;
+    background: transparent;
+    color: var(--text);
+    min-height: 40px;
+    max-height: 120px;
+    overflow-y: auto;
+  }
+
+  .input-wrapper textarea::placeholder { color: #b0b7c3; }
+
+  .btn-submit {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: white;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s, transform 0.1s;
+    font-size: 20px;
+  }
+
+  .btn-submit:active { transform: scale(0.92); background: var(--accent-hover); }
+  .btn-submit:disabled { background: #cbd5e1; cursor: not-allowed; }
+
+  /* ── 统计 ── */
+  .stats {
+    padding: 6px 16px 2px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-weight: 300;
+  }
+
+  /* ── 列表 ── */
+  .list {
+    padding: 6px 16px 100px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .record-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 13px 15px;
+    animation: slideIn 0.3s ease-out;
+    transition: box-shadow 0.2s;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .record-content {
+    font-size: 15px;
+    line-height: 1.65;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+
+  .record-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+  }
+
+  .record-time {
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-weight: 300;
+  }
+
+  .record-actions { display: flex; gap: 2px; }
+
+  .btn-action {
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-size: 13px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    transition: background 0.15s, color 0.15s;
+    color: var(--text-secondary);
+    font-family: inherit;
+  }
+
+  .btn-action:active { transform: scale(0.95); }
+  .btn-action.edit:hover, .btn-action.edit:active { background: var(--accent-light); color: var(--accent); }
+  .btn-action.delete:hover, .btn-action.delete:active { background: var(--danger-light); color: var(--danger); }
+
+  /* ── 编辑模式 ── */
+  .record-card.editing { border: 2px solid var(--accent); }
+  .record-card.editing .record-content { display: none; }
+
+  .edit-textarea {
+    width: 100%;
+    border: none;
+    outline: none;
+    resize: none;
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.65;
+    background: transparent;
+    color: var(--text);
+    min-height: 60px;
+  }
+
+  .edit-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    justify-content: flex-end;
+  }
+
+  .btn-edit-action {
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    padding: 6px 16px;
+    border-radius: 8px;
+    transition: all 0.15s;
+  }
+
+  .btn-save { background: var(--accent); color: white; }
+  .btn-save:active { background: var(--accent-hover); }
+  .btn-cancel { background: var(--border); color: var(--text-secondary); }
+
+  /* ── 空状态 ── */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-secondary); }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 15px; font-weight: 300; line-height: 1.6; }
+
+  /* ── 确认弹窗 ── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.35);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .modal-overlay.show { display: flex; animation: fadeIn 0.2s; }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .modal-box {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 24px;
+    max-width: 320px;
+    width: 100%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+    animation: scaleIn 0.2s ease-out;
+  }
+
+  @keyframes scaleIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+
+  .modal-box h3 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+  .modal-box p { font-size: 14px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 20px; }
+  .modal-buttons { display: flex; gap: 10px; justify-content: flex-end; }
+
+  .modal-buttons button {
+    border: none; cursor: pointer; font-family: inherit;
+    font-size: 14px; padding: 8px 20px; border-radius: 10px;
+    font-weight: 500; transition: all 0.15s;
+  }
+
+  .modal-buttons .btn-confirm { background: var(--danger); color: white; }
+  .modal-buttons .btn-confirm:active { background: #dc2626; }
+  .modal-buttons .btn-modal-cancel { background: var(--border); color: var(--text-secondary); }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--text);
+    color: white;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 14px;
+    z-index: 2000;
+    opacity: 0;
+    transition: opacity 0.3s, transform 0.3s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── 设置面板 ── */
+  .setup-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    z-index: 5000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-y: auto;
+  }
+
+  .setup-overlay.hidden { display: none; }
+
+  .setup-box { max-width: 400px; width: 100%; }
+  .setup-box h2 { font-size: 24px; font-weight: 700; margin-bottom: 6px; }
+
+  .setup-box .desc {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.7;
+    margin-bottom: 24px;
+    font-weight: 300;
+  }
+
+  .setup-box .desc a { color: var(--accent); text-decoration: none; font-weight: 400; }
+
+  .setup-steps {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow);
+  }
+
+  .setup-steps h3 { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+
+  .setup-steps ol {
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--text-secondary);
+  }
+
+  .setup-steps ol a { color: var(--accent); text-decoration: none; }
+
+  .setup-field { margin-bottom: 16px; }
+
+  .setup-field label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+  }
+
+  .setup-field input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 2px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+    background: var(--card);
+  }
+
+  .setup-field input:focus { border-color: var(--accent); }
+
+  .btn-setup {
+    width: 100%;
+    padding: 14px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 500;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: background 0.15s;
+  }
+
+  .btn-setup:active { background: var(--accent-hover); }
+  .btn-setup:disabled { background: #cbd5e1; cursor: not-allowed; }
+
+  .setup-error {
+    color: var(--danger);
+    font-size: 13px;
+    margin-top: 10px;
+    display: none;
+    text-align: center;
+  }
+
+  /* ── 底部设置栏 ── */
+  .bottom-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(246, 248, 251, 0.92);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--border);
+    padding: 8px 16px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    justify-content: center;
+    z-index: 50;
+  }
+
+  .btn-bottom {
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--text-secondary);
+    padding: 6px 12px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: background 0.15s;
+  }
+
+  .btn-bottom:active { background: var(--border); }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (min-width: 600px) {
+    .header, .input-area, .stats, .list {
+      max-width: 560px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── 初始设置面板 ── -->
+<div class="setup-overlay" id="setupOverlay">
+  <div class="setup-box">
+    <h2>🗯️ 吐槽记录器</h2>
+    <p class="desc">
+      首次使用需要配置 JSONBin.io 来云端同步你的吐槽。<br>
+      只需要一个 API Key，完全免费。
+    </p>
+
+    <div class="setup-steps">
+      <h3>📋 三步搞定</h3>
+      <ol>
+        <li>打开 <a href="https://jsonbin.io/login" target="_blank">jsonbin.io</a> 注册一个免费账号</li>
+        <li>登录后点右上角头像 → <strong>API Keys</strong>，复制你的 <strong>X-Master-Key</strong></li>
+        <li>粘贴到下方，点击「开始使用」即可</li>
+      </ol>
+    </div>
+
+    <div class="setup-field">
+      <label>X-Master-Key</label>
+      <input type="text" id="inputApiKey" placeholder="粘贴你的 API Key" autocomplete="off">
+    </div>
+
+    <div class="setup-field" id="binIdField" style="display:none;">
+      <label>Bin ID（可选，用于已有数据恢复）</label>
+      <input type="text" id="inputBinId" placeholder="留空会自动创建新的存储">
+    </div>
+
+    <button class="btn-setup" id="btnSetup" onclick="saveConfig()">开始使用</button>
+    <div class="setup-error" id="setupError"></div>
+  </div>
+</div>
+
+<!-- ── 主界面 ── -->
+<div class="header">
+  <h1><span class="emoji">🗯️</span> 吐槽记录器</h1>
+  <div class="subtitle">记录生活里的那些槽点</div>
+  <div class="sync-status" onclick="manualSync()">
+    <span class="sync-dot" id="syncDot"></span>
+    <span id="syncText">已同步</span>
+  </div>
+</div>
+
+<div class="input-area">
+  <div class="input-wrapper">
+    <textarea id="inputBox" rows="1" placeholder="今天又有什么想吐槽的？" oninput="autoResize(this)"></textarea>
+    <button class="btn-submit" id="btnSubmit" onclick="addRecord()">↑</button>
+  </div>
+</div>
+
+<div class="stats" id="stats"></div>
+
+<div id="listContainer">
+  <div style="text-align:center; padding:40px; color:var(--text-secondary); font-size:14px;">
+    加载中
+    <div style="width:24px;height:24px;margin:12px auto 0;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite;"></div>
+  </div>
+</div>
+
+<!-- ── 删除确认弹窗 ── -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal-box">
+    <h3>确认删除</h3>
+    <p>删除后无法恢复，确定要删掉这条吐槽吗？</p>
+    <div class="modal-buttons">
+      <button class="btn-modal-cancel" onclick="closeDeleteModal()">取消</button>
+      <button class="btn-confirm" onclick="confirmDelete()">删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 底部栏 ── -->
+<div class="bottom-bar">
+  <button class="btn-bottom" onclick="showSettings()">⚙️ 设置</button>
+</div>
+
+<!-- ── Toast ── -->
+<div class="toast" id="toast"></div>
+
+<script>
+  // ═══════════════════════════════════════
+  //  动态生成 PWA Manifest（含 Canvas 生成的 PNG 图标）
+  // ═══════════════════════════════════════
+  function generateIconDataURL(size) {
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const r = size * 0.187; // 圆角比例
+
+    // 圆角矩形背景
+    ctx.beginPath();
+    ctx.moveTo(r, 0);
+    ctx.lineTo(size - r, 0);
+    ctx.quadraticCurveTo(size, 0, size, r);
+    ctx.lineTo(size, size - r);
+    ctx.quadraticCurveTo(size, size, size - r, size);
+    ctx.lineTo(r, size);
+    ctx.quadraticCurveTo(0, size, 0, size - r);
+    ctx.lineTo(0, r);
+    ctx.quadraticCurveTo(0, 0, r, 0);
+    ctx.closePath();
+    ctx.fillStyle = '#3b82f6';
+    ctx.fill();
+
+    // 吐槽气泡（锯齿形）
+    const cx = size / 2;
+    const cy = size * 0.42;
+    const s = size / 512; // 缩放因子
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // 锯齿气泡
+    const points = [
+      [0,-110],[38,-100],[65,-88],[95,-100],[115,-75],[132,-55],
+      [115,-30],[132,-5],[115,18],[132,45],[115,68],[95,85],
+      [65,95],[35,85],[5,95],[-25,85],[-55,95],[-85,85],
+      [-115,95],[-132,68],[-132,45],[-115,18],[-132,-5],
+      [-115,-30],[-132,-55],[-115,-75],[-95,-100],[-65,-88],[-38,-100]
+    ];
+    ctx.beginPath();
+    ctx.moveTo(points[0][0]*s, points[0][1]*s);
+    for (let i = 1; i < points.length; i++) {
+      ctx.lineTo(points[i][0]*s, points[i][1]*s);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.fill();
+
+    // 气泡尾巴
+    ctx.beginPath();
+    ctx.moveTo(-20*s, 80*s);
+    ctx.lineTo(-50*s, 140*s);
+    ctx.lineTo(10*s, 90*s);
+    ctx.closePath();
+    ctx.fill();
+
+    // 皱眉
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 9 * s;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-52*s, -28*s);
+    ctx.lineTo(-18*s, -18*s);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(18*s, -18*s);
+    ctx.lineTo(52*s, -28*s);
+    ctx.stroke();
+
+    // 眼睛
+    ctx.fillStyle = '#3b82f6';
+    ctx.beginPath();
+    ctx.arc(-36*s, 2*s, 9*s, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(36*s, 2*s, 9*s, 0, Math.PI*2);
+    ctx.fill();
+
+    // 嘴巴
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 7 * s;
+    ctx.beginPath();
+    ctx.moveTo(-28*s, 35*s);
+    ctx.quadraticCurveTo(0*s, 22*s, 28*s, 35*s);
+    ctx.stroke();
+
+    ctx.restore();
+
+    return canvas.toDataURL('image/png');
+  }
+
+  function setupManifest() {
+    const icon192 = generateIconDataURL(192);
+    const icon512 = generateIconDataURL(512);
+
+    const manifest = {
+      name: '吐槽记录器',
+      short_name: '吐槽',
+      description: '记录生活里的那些槽点',
+      start_url: './',
+      display: 'standalone',
+      background_color: '#f6f8fb',
+      theme_color: '#3b82f6',
+      orientation: 'portrait',
+      icons: [
+        { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' }
+      ]
+    };
+
+    const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = url;
+    document.head.appendChild(link);
+
+    // Apple touch icon
+    const appleLink = document.createElement('link');
+    appleLink.rel = 'apple-touch-icon';
+    appleLink.href = icon192;
+    document.head.appendChild(appleLink);
+  }
+
+  // ═══════════════════════════════════════
+  //  配置管理
+  // ═══════════════════════════════════════
+  const CONFIG_KEY = 'tucao_jsonbin_config';
+  const API_BASE = 'https://api.jsonbin.io/v3';
+
+  function getConfig() {
+    try { return JSON.parse(localStorage.getItem(CONFIG_KEY)); }
+    catch { return null; }
+  }
+
+  async function saveConfig() {
+    const apiKey = document.getElementById('inputApiKey').value.trim();
+    const binId = document.getElementById('inputBinId').value.trim();
+    const errEl = document.getElementById('setupError');
+    const btn = document.getElementById('btnSetup');
+
+    if (!apiKey) {
+      errEl.textContent = '请填写 API Key';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = '验证中…';
+    errEl.style.display = 'none';
+
+    try {
+      let finalBinId = binId;
+
+      if (binId) {
+        const res = await fetch(`${API_BASE}/b/${binId}/latest`, {
+          headers: { 'X-Master-Key': apiKey }
+        });
+        if (!res.ok) throw new Error('Bin ID 无效或 API Key 不正确');
+      } else {
+        const res = await fetch(`${API_BASE}/b`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Master-Key': apiKey,
+            'X-Bin-Name': 'tucao-records',
+            'X-Bin-Private': 'true'
+          },
+          body: JSON.stringify({ records: [] })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.message || 'API Key 不正确');
+        }
+        const data = await res.json();
+        finalBinId = data.metadata.id;
+      }
+
+      const config = { apiKey, binId: finalBinId };
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+      document.getElementById('setupOverlay').classList.add('hidden');
+      initApp(config);
+    } catch (e) {
+      errEl.textContent = e.message;
+      errEl.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '开始使用';
+    }
+  }
+
+  // ═══════════════════════════════════════
+  //  JSONBin.io API
+  // ═══════════════════════════════════════
+  let APP_CONFIG = null;
+  let records = [];
+  let isSyncing = false;
+
+  function setSyncStatus(status) {
+    const dot = document.getElementById('syncDot');
+    const text = document.getElementById('syncText');
+    dot.className = 'sync-dot ' + status;
+    const map = { '': '已同步', syncing: '同步中…', offline: '离线', error: '同步失败' };
+    text.textContent = map[status] || '已同步';
+  }
+
+  async function fetchRecords() {
+    setSyncStatus('syncing');
+    try {
+      const res = await fetch(`${API_BASE}/b/${APP_CONFIG.binId}/latest`, {
+        headers: { 'X-Master-Key': APP_CONFIG.apiKey }
+      });
+      if (!res.ok) throw new Error('读取失败');
+      const data = await res.json();
+      const result = data.record || data;
+      setSyncStatus('');
+      return result.records || [];
+    } catch (e) {
+      console.error('Fetch error:', e);
+      setSyncStatus('error');
+      return records;
+    }
+  }
+
+  async function saveRecords() {
+    if (isSyncing) return;
+    isSyncing = true;
+    setSyncStatus('syncing');
+    try {
+      const res = await fetch(`${API_BASE}/b/${APP_CONFIG.binId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Master-Key': APP_CONFIG.apiKey
+        },
+        body: JSON.stringify({ records })
+      });
+      if (!res.ok) throw new Error('保存失败');
+      setSyncStatus('');
+    } catch (e) {
+      console.error('Save error:', e);
+      setSyncStatus('error');
+    } finally {
+      isSyncing = false;
+    }
+  }
+
+  // ═══════════════════════════════════════
+  //  UI 逻辑
+  // ═══════════════════════════════════════
+  let deleteTargetId = null;
+
+  function generateId() {
+    return Date.now().toString(36) + Math.random().toString(36).substr(2, 6);
+  }
+
+  function formatTime(isoStr) {
+    const d = new Date(isoStr);
+    const now = new Date();
+    const isToday = d.toDateString() === now.toDateString();
+    const yesterday = new Date(now);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const isYesterday = d.toDateString() === yesterday.toDateString();
+    const time = d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+    if (isToday) return `今天 ${time}`;
+    if (isYesterday) return `昨天 ${time}`;
+    const month = d.getMonth() + 1;
+    const day = d.getDate();
+    if (d.getFullYear() === now.getFullYear()) return `${month}月${day}日 ${time}`;
+    return `${d.getFullYear()}年${month}月${day}日 ${time}`;
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function renderRecords() {
+    const container = document.getElementById('listContainer');
+    const statsEl = document.getElementById('stats');
+
+    if (records.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="icon">📝</div>
+          <p>还没有吐槽记录<br>快来记录第一个槽点吧！</p>
+        </div>`;
+      statsEl.textContent = '';
+      return;
+    }
+
+    statsEl.textContent = `共 ${records.length} 条吐槽`;
+
+    container.innerHTML = '<div class="list">' + records.map(r => `
+      <div class="record-card" id="card-${r.id}">
+        <div class="record-content">${escapeHtml(r.content)}</div>
+        <div class="record-meta">
+          <span class="record-time">${formatTime(r.time)}</span>
+          <div class="record-actions">
+            <button class="btn-action edit" onclick="startEdit('${r.id}')">编辑</button>
+            <button class="btn-action delete" onclick="showDeleteModal('${r.id}')">删除</button>
+          </div>
+        </div>
+      </div>
+    `).join('') + '</div>';
+  }
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  async function addRecord() {
+    const input = document.getElementById('inputBox');
+    const content = input.value.trim();
+    if (!content) return;
+    const btn = document.getElementById('btnSubmit');
+    btn.disabled = true;
+    records.unshift({ id: generateId(), content, time: new Date().toISOString() });
+    renderRecords();
+    input.value = '';
+    input.style.height = 'auto';
+    showToast('已记录 ✓');
+    await saveRecords();
+    btn.disabled = false;
+  }
+
+  function startEdit(id) {
+    const record = records.find(r => r.id === id);
+    if (!record) return;
+    const card = document.getElementById(`card-${id}`);
+    card.classList.add('editing');
+    const metaEl = card.querySelector('.record-meta');
+    metaEl.style.display = 'none';
+    const editArea = document.createElement('div');
+    editArea.className = 'edit-area';
+    editArea.innerHTML = `
+      <textarea class="edit-textarea" id="edit-${id}">${record.content}</textarea>
+      <div class="edit-actions">
+        <button class="btn-edit-action btn-cancel" onclick="cancelEdit('${id}')">取消</button>
+        <button class="btn-edit-action btn-save" onclick="saveEdit('${id}')">保存</button>
+      </div>`;
+    card.insertBefore(editArea, metaEl);
+    const textarea = document.getElementById(`edit-${id}`);
+    textarea.focus();
+    textarea.selectionStart = textarea.value.length;
+  }
+
+  function cancelEdit(id) {
+    const card = document.getElementById(`card-${id}`);
+    card.classList.remove('editing');
+    const editArea = card.querySelector('.edit-area');
+    if (editArea) editArea.remove();
+    card.querySelector('.record-meta').style.display = '';
+  }
+
+  async function saveEdit(id) {
+    const textarea = document.getElementById(`edit-${id}`);
+    const newContent = textarea.value.trim();
+    if (!newContent) return;
+    const record = records.find(r => r.id === id);
+    if (record) record.content = newContent;
+    renderRecords();
+    showToast('已更新 ✓');
+    await saveRecords();
+  }
+
+  function showDeleteModal(id) {
+    deleteTargetId = id;
+    document.getElementById('deleteModal').classList.add('show');
+  }
+
+  function closeDeleteModal() {
+    deleteTargetId = null;
+    document.getElementById('deleteModal').classList.remove('show');
+  }
+
+  async function confirmDelete() {
+    if (!deleteTargetId) return;
+    const id = deleteTargetId;
+    closeDeleteModal();
+    records = records.filter(r => r.id !== id);
+    renderRecords();
+    showToast('已删除');
+    await saveRecords();
+  }
+
+  async function manualSync() {
+    records = await fetchRecords();
+    renderRecords();
+    showToast('已刷新');
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2000);
+  }
+
+  function showSettings() {
+    const config = getConfig();
+    if (config) {
+      document.getElementById('binIdField').style.display = 'block';
+      document.getElementById('inputBinId').value = config.binId || '';
+      document.getElementById('inputApiKey').value = config.apiKey || '';
+    }
+    document.getElementById('setupOverlay').classList.remove('hidden');
+  }
+
+  async function loadRecords() {
+    records = await fetchRecords();
+    renderRecords();
+  }
+
+  document.getElementById('inputBox').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey && window.innerWidth >= 600) {
+      e.preventDefault();
+      addRecord();
+    }
+  });
+
+  // ═══════════════════════════════════════
+  //  初始化
+  // ═══════════════════════════════════════
+  function initApp(config) {
+    APP_CONFIG = config;
+    loadRecords();
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    // 动态生成 PWA manifest
+    setupManifest();
+
+    const config = getConfig();
+    if (config && config.apiKey && config.binId) {
+      document.getElementById('setupOverlay').classList.add('hidden');
+      initApp(config);
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && APP_CONFIG) loadRecords();
+  });
+
+  // 注册 Service Worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(err => {
+      console.log('SW registration failed:', err);
+    });
+  }
+</script>
+
+</body>
+</html>

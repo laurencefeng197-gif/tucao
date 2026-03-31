@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#3b82f6"/>
+  <!-- 吐槽气泡 -->
+  <g transform="translate(256,230)">
+    <!-- 主气泡（锯齿形） -->
+    <polygon points="0,-120 40,-108 70,-95 100,-108 120,-80 140,-60 120,-35 140,-10 120,15 140,45 120,70 100,90 70,100 40,90 10,100 -20,90 -50,100 -80,90 -110,100 -130,70 -140,45 -120,15 -140,-10 -120,-35 -140,-60 -120,-80 -100,-108 -70,-95 -40,-108" fill="white" opacity="0.95"/>
+    <!-- 气泡尾巴 -->
+    <polygon points="-20,85 -50,145 10,95" fill="white" opacity="0.95"/>
+    <!-- 愤怒表情：皱眉 -->
+    <line x1="-55" y1="-30" x2="-20" y2="-20" stroke="#3b82f6" stroke-width="10" stroke-linecap="round"/>
+    <line x1="20" y1="-20" x2="55" y2="-30" stroke="#3b82f6" stroke-width="10" stroke-linecap="round"/>
+    <!-- 愤怒表情：眼睛 -->
+    <circle cx="-38" cy="0" r="10" fill="#3b82f6"/>
+    <circle cx="38" cy="0" r="10" fill="#3b82f6"/>
+    <!-- 愤怒表情：嘴巴 -->
+    <path d="M-30,35 Q0,20 30,35" stroke="#3b82f6" stroke-width="8" fill="none" stroke-linecap="round"/>
+  </g>
+</svg>
